@@ -10,6 +10,7 @@ export interface CrossbowTextureSet {
   hempRopeAlbedo: THREE.CanvasTexture;
   bronzeBump: THREE.CanvasTexture;
   contactShadowMap: THREE.CanvasTexture;
+  targetFaceAlbedo: THREE.CanvasTexture;
   dispose: () => void;
 }
 
@@ -251,6 +252,57 @@ export function createCrossbowTextures(maxAnisotropy: number): CrossbowTextureSe
   contactShadowMap.colorSpace = THREE.SRGBColorSpace;
   contactShadowMap.needsUpdate = true;
 
+  // 8. Archaic woven-straw & painted wood archery target face (concentric ochre/vermilion/ebony rings)
+  const [targetCanvas, tgCtx] = makeCanvas(512, 512);
+  const cx = 256;
+  const cy = 256;
+  tgCtx.fillStyle = '#C9A86A';
+  tgCtx.fillRect(0, 0, 512, 512);
+
+  // Subtle concentric woven straw braid grain
+  for (let r = 8; r < 254; r += 6) {
+    tgCtx.strokeStyle = r % 12 === 0 ? 'rgba(92, 65, 32, 0.22)' : 'rgba(244, 224, 178, 0.20)';
+    tgCtx.lineWidth = 3;
+    tgCtx.beginPath();
+    tgCtx.arc(cx, cy, r, 0, Math.PI * 2);
+    tgCtx.stroke();
+  }
+
+  // Painted archaic target rings matching scoring radii (1.0, 0.72, 0.46, 0.22)
+  const drawRing = (radius: number, fill: string, stroke?: string, lineWidth = 4) => {
+    tgCtx.beginPath();
+    tgCtx.arc(cx, cy, radius, 0, Math.PI * 2);
+    tgCtx.fillStyle = fill;
+    tgCtx.fill();
+    if (stroke) {
+      tgCtx.strokeStyle = stroke;
+      tgCtx.lineWidth = lineWidth;
+      tgCtx.stroke();
+    }
+  };
+
+  drawRing(248, 'rgba(205, 174, 114, 0.72)', '#4B321C', 10); // Outer straw & dark wood rim
+  drawRing(182, 'rgba(232, 217, 184, 0.88)', '#3B2818', 4); // 6-pt ivory ring
+  drawRing(116, 'rgba(38, 32, 26, 0.88)', '#D4A244', 4); // 8-pt charcoal ring with gold hairline
+  drawRing(55, '#9E2A2B', '#E5B94C', 4); // 10-pt vermilion bullseye
+  drawRing(14, '#E5B94C'); // Center bronze/gold dot
+
+  // Subtle Dong Son 8-ray compass tick marks around outer edge
+  tgCtx.strokeStyle = 'rgba(59, 40, 24, 0.55)';
+  tgCtx.lineWidth = 3;
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    tgCtx.beginPath();
+    tgCtx.moveTo(cx + Math.cos(a) * 188, cy + Math.sin(a) * 188);
+    tgCtx.lineTo(cx + Math.cos(a) * 238, cy + Math.sin(a) * 238);
+    tgCtx.stroke();
+  }
+
+  const targetFaceAlbedo = new THREE.CanvasTexture(targetCanvas);
+  targetFaceAlbedo.colorSpace = THREE.SRGBColorSpace;
+  targetFaceAlbedo.anisotropy = aniso;
+  targetFaceAlbedo.needsUpdate = true;
+
   return {
     woodAlbedo,
     woodBump,
@@ -261,6 +313,7 @@ export function createCrossbowTextures(maxAnisotropy: number): CrossbowTextureSe
     hempRopeAlbedo,
     bronzeBump,
     contactShadowMap,
+    targetFaceAlbedo,
     dispose: () => {
       woodAlbedo.dispose();
       woodBump.dispose();
@@ -271,6 +324,7 @@ export function createCrossbowTextures(maxAnisotropy: number): CrossbowTextureSe
       hempRopeAlbedo.dispose();
       bronzeBump.dispose();
       contactShadowMap.dispose();
+      targetFaceAlbedo.dispose();
     },
   };
 }

@@ -1,18 +1,37 @@
 import * as THREE from 'three';
-import { computeArrowFanAngles } from '../utils/exhibitionLogic';
+import { computeArrowFanAngles, CROSSBOW_RANGE_CONFIG } from '../utils/exhibitionLogic';
 import type { CrossbowTextureSet } from './crossbowTextures';
+
+export interface ArrowRigEntry {
+  mesh: THREE.Group;
+  trailMesh: THREE.Mesh;
+  basePos: THREE.Vector3;
+  fanAngle: number;
+}
 
 export interface NoLienChauRig {
   root: THREE.Group;
+  aimPivot: THREE.Group;
+  recoilGroup: THREE.Group;
+  flightGroup: THREE.Group;
   stockGroup: THREE.Group;
   bowGroup: THREE.Group;
   arrowsGroup: THREE.Group;
   triggerGroup: THREE.Group;
   standGroup: THREE.Group;
+  targetGroup: THREE.Group;
+  targetBoardPivot: THREE.Group;
   triggerLever: THREE.Object3D;
+  triggerInteractiveMeshes: THREE.Object3D[];
   leftLimbPivot: THREE.Group;
   rightLimbPivot: THREE.Group;
-  arrowEntries: Array<{ mesh: THREE.Group; basePos: THREE.Vector3; fanAngle: number }>;
+  arrowEntries: ArrowRigEntry[];
+  baseLocalPositions: {
+    stockY: number;
+    bowZ: number;
+    arrowsY: number;
+    triggerY: number;
+  };
   updateBowstring: (stringMidZ: number, bowFlex: number) => void;
   dispose: () => void;
 }
@@ -206,14 +225,40 @@ export function buildNoLienChau(textures: CrossbowTextureSet): NoLienChauRig {
   root.name = 'NoLienChauRoot';
 
   const STOCK_HEIGHT_Y = 0.98;
+  const PIVOT_Y = 0.9;
+  const PIVOT_Z = 0.34;
+
+  // Aiming pivot seated right atop the front wooden trestle cradle
+  const aimPivot = new THREE.Group();
+  aimPivot.name = 'aimPivot';
+  aimPivot.position.set(0, PIVOT_Y, PIVOT_Z);
+  aimPivot.rotation.order = 'YXZ';
+  root.add(aimPivot);
+
+  // Recoil sub-group inside aimPivot for crisp backward kick on discharge
+  const recoilGroup = new THREE.Group();
+  recoilGroup.name = 'recoilGroup';
+  aimPivot.add(recoilGroup);
+
+  // World-space group holding arrows while airborne or embedded in the floor
+  const flightGroup = new THREE.Group();
+  flightGroup.name = 'flightGroup';
+  root.add(flightGroup);
+
+  const baseLocalPositions = {
+    stockY: STOCK_HEIGHT_Y - PIVOT_Y, // 0.08
+    bowZ: 0.56 - PIVOT_Z, // 0.22
+    arrowsY: STOCK_HEIGHT_Y + 0.032 - PIVOT_Y, // 0.112
+    triggerY: STOCK_HEIGHT_Y - PIVOT_Y, // 0.08
+  };
 
   // =========================================================================
   // 1. WOODEN STOCK & MULTI-GROOVE ARROW BED (stockGroup)
   // =========================================================================
   const stockGroup = new THREE.Group();
   stockGroup.name = 'stock';
-  stockGroup.position.set(0, STOCK_HEIGHT_Y, 0);
-  root.add(stockGroup);
+  stockGroup.position.set(0, baseLocalPositions.stockY, -PIVOT_Z);
+  recoilGroup.add(stockGroup);
 
   // Flared stock plan silhouette (X = width, Y in shape = Z along length)
   const stockShape = new THREE.Shape();
@@ -297,8 +342,8 @@ export function buildNoLienChau(textures: CrossbowTextureSet): NoLienChauRig {
   // =========================================================================
   const bowGroup = new THREE.Group();
   bowGroup.name = 'bow';
-  bowGroup.position.set(0, STOCK_HEIGHT_Y - 0.055, 0.56);
-  root.add(bowGroup);
+  bowGroup.position.set(0, STOCK_HEIGHT_Y - 0.055 - PIVOT_Y, baseLocalPositions.bowZ);
+  recoilGroup.add(bowGroup);
 
   // Transverse bow mounting collar block beneath front of stock
   const bowMountGeo = trackGeo(new THREE.BoxGeometry(0.5, 0.13, 0.16));
@@ -414,11 +459,11 @@ export function buildNoLienChau(textures: CrossbowTextureSet): NoLienChauRig {
   // =========================================================================
   const arrowsGroup = new THREE.Group();
   arrowsGroup.name = 'arrows';
-  arrowsGroup.position.set(0, STOCK_HEIGHT_Y + 0.032, 0);
-  root.add(arrowsGroup);
+  arrowsGroup.position.set(0, baseLocalPositions.arrowsY, -PIVOT_Z);
+  recoilGroup.add(arrowsGroup);
 
   const arrowCount = 6;
-  const fanAngles = computeArrowFanAngles(arrowCount, 5.4);
+  const fanAngles = computeArrowFanAngles(arrowCount, 5.2);
   const shaftGeo = trackGeo(new THREE.CylinderGeometry(0.0115, 0.0125, 1.32, 12));
   shaftGeo.rotateX(Math.PI / 2);
 
@@ -430,7 +475,20 @@ export function buildNoLienChau(textures: CrossbowTextureSet): NoLienChauRig {
 
   const fletchGeo = trackGeo(new THREE.PlaneGeometry(0.042, 0.16));
 
-  const arrowEntries: Array<{ mesh: THREE.Group; basePos: THREE.Vector3; fanAngle: number }> = [];
+  // Tapered translucent golden-air flight streak attached behind each arrow during flight
+  const trailGeo = trackGeo(new THREE.CylinderGeometry(0.002, 0.022, 0.95, 8, 1, true));
+  trailGeo.rotateX(Math.PI / 2);
+  const trailMat = trackMat(
+    new THREE.MeshBasicMaterial({
+      color: 0xe6be68,
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+
+  const arrowEntries: ArrowRigEntry[] = [];
 
   for (let i = 0; i < arrowCount; i++) {
     const arrow = new THREE.Group();
@@ -467,9 +525,16 @@ export function buildNoLienChau(textures: CrossbowTextureSet): NoLienChauRig {
       arrow.add(vane);
     }
 
+    // Flight air-streak wake (hidden when cocked or embedded)
+    const trailMesh = new THREE.Mesh(trailGeo, trailMat);
+    trailMesh.position.set(0, 0, -0.92);
+    trailMesh.visible = false;
+    arrow.add(trailMesh);
+
     arrowsGroup.add(arrow);
     arrowEntries.push({
       mesh: arrow,
+      trailMesh,
       basePos: new THREE.Vector3(xOffset, yOffset, zBase),
       fanAngle: fanAngles[i],
     });
@@ -480,8 +545,8 @@ export function buildNoLienChau(textures: CrossbowTextureSet): NoLienChauRig {
   // =========================================================================
   const triggerGroup = new THREE.Group();
   triggerGroup.name = 'trigger';
-  triggerGroup.position.set(0, STOCK_HEIGHT_Y, -0.78);
-  root.add(triggerGroup);
+  triggerGroup.position.set(0, baseLocalPositions.triggerY, -0.78 - PIVOT_Z);
+  recoilGroup.add(triggerGroup);
 
   // Bronze lock housing embedded in stock
   const lockBoxGeo = trackGeo(new THREE.BoxGeometry(0.088, 0.095, 0.19));
@@ -594,7 +659,101 @@ export function buildNoLienChau(textures: CrossbowTextureSet): NoLienChauRig {
   padR.position.set(0.36, 0.015, 0.56);
   standGroup.add(padR);
 
-  // Soft radial contact shadow discs grounded at y = 0.006 (prevents floating look)
+  // =========================================================================
+  // 6. DOWNRANGE WOODEN ARCHERY TARGET STAND (targetGroup) — grounded at y = 0
+  // =========================================================================
+  const targetGroup = new THREE.Group();
+  targetGroup.name = 'targetStand';
+  root.add(targetGroup);
+
+  const tz = CROSSBOW_RANGE_CONFIG.targetZ;
+  const ty = CROSSBOW_RANGE_CONFIG.targetCenterY;
+  const tr = CROSSBOW_RANGE_CONFIG.targetRadius;
+
+  // Grounded timber easel legs (two front splayed legs + one rear brace leg)
+  const tFrontLeftFoot = new THREE.Vector3(-0.62, 0, tz - 0.14);
+  const tFrontRightFoot = new THREE.Vector3(0.62, 0, tz - 0.14);
+  const tApex = new THREE.Vector3(0, ty + tr + 0.24, tz + 0.18);
+  const tRearFoot = new THREE.Vector3(0, 0, tz + 0.92);
+
+  targetGroup.add(makeLeg(tFrontLeftFoot, tApex, 0.075, 0.068));
+  targetGroup.add(makeLeg(tFrontRightFoot, tApex, 0.075, 0.068));
+  targetGroup.add(makeLeg(tRearFoot, tApex, 0.075, 0.068));
+
+  // Horizontal wooden support ledge & lower tie-beam
+  const shelfGeo = trackGeo(new THREE.BoxGeometry(1.18, 0.075, 0.12));
+  const shelfMesh = new THREE.Mesh(shelfGeo, standWoodMat);
+  shelfMesh.position.set(0, ty - tr - 0.02, tz - 0.02);
+  shelfMesh.castShadow = true;
+  shelfMesh.receiveShadow = true;
+  targetGroup.add(shelfMesh);
+
+  // Bronze apex finial lash cap on the easel tripod
+  const apexTieGeo = trackGeo(new THREE.CylinderGeometry(0.082, 0.095, 0.14, 12));
+  const apexTie = new THREE.Mesh(apexTieGeo, hempRopeMat);
+  apexTie.position.copy(tApex).add(new THREE.Vector3(0, -0.05, 0));
+  targetGroup.add(apexTie);
+
+  // Hinged target board pivot (wobbles on arrow impact; embedded arrows parent here!)
+  const targetBoardPivot = new THREE.Group();
+  targetBoardPivot.name = 'targetBoardPivot';
+  targetBoardPivot.position.set(0, ty, tz);
+  targetGroup.add(targetBoardPivot);
+
+  // Bundled woven straw & hardwood target shield cylinder (axis along Z)
+  const targetFaceMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: textures.targetFaceAlbedo,
+      roughness: 0.84,
+      metalness: 0.02,
+    }),
+  );
+  const targetRimMat = trackMat(
+    new THREE.MeshStandardMaterial({
+      color: 0x9b7c4a,
+      map: textures.hempRopeAlbedo,
+      roughness: 0.9,
+      metalness: 0.0,
+    }),
+  );
+
+  // CylinderGeometry caps: index 0 = side, 1 = top (+Y -> -Z facing crossbow after rotateX(-PI/2)), 2 = bottom (+Z back)
+  const targetDiscGeo = trackGeo(new THREE.CylinderGeometry(tr, tr, 0.14, 40));
+  targetDiscGeo.rotateX(-Math.PI / 2);
+  const targetDiscMesh = new THREE.Mesh(targetDiscGeo, [
+    targetRimMat,
+    targetFaceMat,
+    standWoodMat,
+  ]);
+  targetDiscMesh.castShadow = true;
+  targetDiscMesh.receiveShadow = true;
+  targetBoardPivot.add(targetDiscMesh);
+
+  // Outer dark timber hoop reinforcing the straw target boss
+  const hoopGeo = trackGeo(new THREE.TorusGeometry(tr + 0.012, 0.032, 10, 40));
+  const hoopMesh = new THREE.Mesh(hoopGeo, standWoodMat);
+  hoopMesh.position.z = -0.03;
+  hoopMesh.castShadow = true;
+  targetBoardPivot.add(hoopMesh);
+
+  // Inlaid bronze range-lane floor markers leading from crossbow to target
+  const laneMarkerGeo = trackGeo(new THREE.BoxGeometry(0.86, 0.005, 0.024));
+  const laneRailGeo = trackGeo(new THREE.BoxGeometry(0.014, 0.004, 3.6));
+  const leftLaneRail = new THREE.Mesh(laneRailGeo, bronzeMat);
+  leftLaneRail.position.set(-0.76, 0.004, 3.4);
+  root.add(leftLaneRail);
+  const rightLaneRail = new THREE.Mesh(laneRailGeo, bronzeMat);
+  rightLaneRail.position.set(0.76, 0.004, 3.4);
+  root.add(rightLaneRail);
+
+  [2.2, 3.3, 4.4, tz].forEach((mz) => {
+    const tick = new THREE.Mesh(laneMarkerGeo, bronzeMat);
+    tick.position.set(0, 0.005, mz);
+    root.add(tick);
+  });
+
+  // Soft radial contact shadow discs grounded at y = 0.008 (crossbow + target easel)
   const contactMat = trackMat(
     new THREE.MeshBasicMaterial({
       map: textures.contactShadowMap,
@@ -614,21 +773,41 @@ export function buildNoLienChau(textures: CrossbowTextureSet): NoLienChauRig {
   addShadowDisc(-0.36, 0.56, 0.34);
   addShadowDisc(0.36, 0.56, 0.34);
   addShadowDisc(0, -0.92, 0.36);
+  // Target stand contact shadows
+  addShadowDisc(0, tz + 0.12, 1.15);
+  addShadowDisc(-0.62, tz - 0.14, 0.28);
+  addShadowDisc(0.62, tz - 0.14, 0.28);
+  addShadowDisc(0, tz + 0.92, 0.32);
 
   // Initialize bowstring in cocked museum display state
   updateBowstring(-0.24, 1);
 
+  const triggerInteractiveMeshes: THREE.Object3D[] = [
+    lockBox,
+    hookLeft,
+    hookRight,
+    leverStem,
+    leverKnob,
+  ];
+
   return {
     root,
+    aimPivot,
+    recoilGroup,
+    flightGroup,
     stockGroup,
     bowGroup,
     arrowsGroup,
     triggerGroup,
     standGroup,
+    targetGroup,
+    targetBoardPivot,
     triggerLever,
+    triggerInteractiveMeshes,
     leftLimbPivot,
     rightLimbPivot,
     arrowEntries,
+    baseLocalPositions,
     updateBowstring,
     dispose: () => {
       geometries.forEach((g) => g.dispose());

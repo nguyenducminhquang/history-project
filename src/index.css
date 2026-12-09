@@ -5,6 +5,12 @@
   --font-serif: "Playfair Display", Georgia, serif;
   --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+
+  /* Cổ Loa 5-Pigment Cultural Palette: Son Đỏ · Ngọc Bích · Lam Thủy · Vàng Đồng · Lụa Ngà */
+  --color-vermilion: #B33224;
+  --color-jade: #146356;
+  --color-indigo-river: #1C4E78;
+  --color-bronze-gold: #B87D1E;
 }
 
 @layer base {
@@ -16,6 +22,20 @@
   h1, h2, h3, .font-display {
     font-family: var(--font-serif);
     text-wrap: balance;
+  }
+
+  section[id] {
+    scroll-margin-top: 4.5rem;
+  }
+
+  ::selection {
+    background-color: #B33224;
+    color: #FFFDF8;
+  }
+
+  .dark ::selection {
+    background-color: #E5B454;
+    color: #0F1418;
   }
 
   .dark body {

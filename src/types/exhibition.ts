@@ -6,16 +6,84 @@ export type MapMode = 'regional' | 'citadel';
 
 export type MapLayerId = 'topography' | 'hydrology' | 'defense' | 'resources';
 
-export type CrossbowCameraPreset = 'overview' | 'trigger' | 'arrows' | 'bow' | 'profile';
+export type CrossbowCameraPreset = 'overview' | 'range' | 'trigger' | 'arrows' | 'bow' | 'profile';
 
 export type CrossbowPartId = 'stock' | 'bow' | 'arrows' | 'trigger' | 'stand';
 
+export type CrossbowFiringState = 'ready' | 'firing' | 'spent';
+
 export type AchievementCategory = 'all' | 'military' | 'metallurgy' | 'agriculture' | 'culture';
+
+export type CitadelLayerId =
+  | 'outer'
+  | 'middle'
+  | 'inner'
+  | 'waterways'
+  | 'landmarks'
+  | 'engineering';
+
+export type CitadelCameraPreset = 'overview' | 'inner' | 'watergate' | 'ramparts' | 'plan';
+
+export type CitadelStructureId =
+  | 'outer-rampart'
+  | 'middle-rampart'
+  | 'inner-citadel'
+  | 'rampart-cutaway'
+  | 'water-moats'
+  | 'south-watergate'
+  | 'palace-platform'
+  | 'pearl-well'
+  | 'cau-vuc-foundry';
+
+export type EpistemicBasis = 'archaeological' | 'hybrid' | 'illustrative';
 
 export interface LocalizedText {
   vi: string;
   en: string;
   fr: string;
+}
+
+export interface CitadelStructureSpec {
+  id: CitadelStructureId;
+  layer: CitadelLayerId;
+  cameraPreset: CitadelCameraPreset;
+  focusPosition: [number, number, number];
+  focusTarget: [number, number, number];
+  epistemic: EpistemicBasis;
+  dimensions: string;
+  title: LocalizedText;
+  subtitle: LocalizedText;
+  description: LocalizedText;
+  evidenceNote: LocalizedText;
+  reconstructionNote: LocalizedText;
+}
+
+export interface TimelineEra {
+  id: string;
+  year: string;
+  eraLabel: LocalizedText;
+  title: LocalizedText;
+  summary: LocalizedText;
+  keyFact: LocalizedText;
+}
+
+export interface LegendAct {
+  id: string;
+  actNumber: string;
+  title: LocalizedText;
+  quote: LocalizedText;
+  mythNarrative: LocalizedText;
+  historicalCore: LocalizedText;
+  landmarkLink: LocalizedText;
+}
+
+export interface PreservationPhoto {
+  id: string;
+  src: string;
+  aspect: 'wide' | 'square' | 'landscape';
+  caption: LocalizedText;
+  detail: LocalizedText;
+  credit: LocalizedText;
 }
 
 export interface MapLandmark {

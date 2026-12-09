@@ -2,9 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   clamp01,
+  clampAimAngles,
+  computeArrowBallisticState,
   computeArrowFanAngles,
   computeCrossbowKinematics,
+  computeCrossbowRecoil,
   computeExplodedOffsets,
+  CROSSBOW_RANGE_CONFIG,
   expDampFactor,
   filterAchievements,
   filterMapLandmarks,
@@ -13,6 +17,7 @@ import {
   getPartCameraPreset,
   getSpeechLangTag,
   resolveNextTheme,
+  scoreTargetImpact,
   splitScriptIntoSentences,
   toggleMapLayer,
 } from './exhibitionLogic';
@@ -151,4 +156,82 @@ test('utility helpers clamp, damp, map part cameras, and switch themes', () => {
   assert.equal(getPartCameraPreset('trigger'), 'trigger');
   assert.equal(resolveNextTheme('light'), 'dark');
   assert.equal(resolveNextTheme('dark'), 'light');
+});
+
+test('aim angle clamping enforces mechanical cradle bounds safely', () => {
+  const high = clampAimAngles(45, 30);
+  assert.equal(high.yawDeg, CROSSBOW_RANGE_CONFIG.maxAimYawDeg);
+  assert.equal(high.pitchDeg, CROSSBOW_RANGE_CONFIG.maxAimPitchDeg);
+
+  const low = clampAimAngles(-50, -25);
+  assert.equal(low.yawDeg, CROSSBOW_RANGE_CONFIG.minAimYawDeg);
+  assert.equal(low.pitchDeg, CROSSBOW_RANGE_CONFIG.minAimPitchDeg);
+
+  const invalid = clampAimAngles(NaN, NaN);
+  assert.equal(invalid.yawDeg, 0);
+  assert.equal(invalid.pitchDeg, CROSSBOW_RANGE_CONFIG.defaultAimPitchDeg);
+});
+
+test('target scoring assigns 10/8/6/4/0 across concentric rings', () => {
+  const r = CROSSBOW_RANGE_CONFIG.targetRadius;
+  assert.equal(scoreTargetImpact(0.05, r), 10);
+  assert.equal(scoreTargetImpact(r * 0.35, r), 8);
+  assert.equal(scoreTargetImpact(r * 0.6, r), 6);
+  assert.equal(scoreTargetImpact(r * 0.9, r), 4);
+  assert.equal(scoreTargetImpact(r * 1.1, r), 0);
+});
+
+test('ballistic solver hits target cleanly without tunneling and handles ground/miss cases', () => {
+  const pitchRad = (CROSSBOW_RANGE_CONFIG.defaultAimPitchDeg * Math.PI) / 180;
+  const centerLaunch = {
+    originX: 0,
+    originY: 1.012,
+    originZ: 0.44,
+    dirX: 0,
+    dirY: Math.sin(pitchRad),
+    dirZ: Math.cos(pitchRad),
+  };
+
+  // Mid-flight should still be flying forward
+  const mid = computeArrowBallisticState(centerLaunch, 0.2);
+  assert.equal(mid.status, 'flying');
+  assert.ok(mid.z > centerLaunch.originZ + 1.0);
+
+  // Even at a very large elapsed time, exact plane intersection locks onto target (zero tunneling!)
+  const impact = computeArrowBallisticState(centerLaunch, 2.5);
+  assert.equal(impact.status, 'hit-target');
+  assert.equal(impact.points, 10, 'default center shot should score a 10-pt bullseye');
+
+  // Extreme yaw should miss target cleanly
+  const wideYawRad = (14 * Math.PI) / 180;
+  const missLaunch = {
+    originX: 0.15,
+    originY: 1.012,
+    originZ: 0.44,
+    dirX: Math.sin(wideYawRad),
+    dirY: Math.sin(pitchRad),
+    dirZ: Math.cos(wideYawRad),
+  };
+  const missed = computeArrowBallisticState(missLaunch, 2.5);
+  assert.notEqual(missed.status, 'hit-target');
+  assert.equal(missed.points, 0);
+
+  // Steep downward pitch should hit ground before reaching target
+  const downLaunch = {
+    originX: 0,
+    originY: 1.012,
+    originZ: 0.44,
+    dirX: 0,
+    dirY: -0.45,
+    dirZ: 0.89,
+  };
+  const groundHit = computeArrowBallisticState(downLaunch, 2.0);
+  assert.equal(groundHit.status, 'hit-ground');
+  assert.equal(groundHit.points, 0);
+});
+
+test('crossbow recoil kicks backward immediately after fire and settles to zero', () => {
+  assert.equal(computeCrossbowRecoil(0), 0);
+  assert.ok(computeCrossbowRecoil(0.05) < -0.02, 'recoil should kick along -Z');
+  assert.equal(computeCrossbowRecoil(0.7), 0, 'recoil should settle back to 0');
 });

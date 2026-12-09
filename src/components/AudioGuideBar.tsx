@@ -239,12 +239,12 @@ export function AudioGuideBar({
       aria-label={copy.title}
       data-testid="audio-guide-bar"
       data-playing={isPlaying ? 'true' : 'false'}
-      className="fixed bottom-3 right-3 left-3 sm:left-auto sm:bottom-auto sm:top-[76px] sm:right-6 sm:w-[400px] z-40 rounded-xl border border-[#CFC7B9] dark:border-[#3A342C] bg-[#F7F6F2] dark:bg-[#1A1815] shadow-xl overflow-hidden"
+      className="fixed bottom-3 right-3 left-3 sm:left-auto sm:bottom-auto sm:top-[76px] sm:right-6 sm:w-[400px] z-40 rounded-xl border border-[#BBD4CD] dark:border-[#254440] bg-[#FAF8F3] dark:bg-[#111D22] shadow-xl overflow-hidden"
     >
       {/* Expandable Chapter Drawer */}
       {expandedList && (
-        <div className="max-h-56 overflow-y-auto border-b border-[#DDD8CE] dark:border-[#2E2A24] bg-[#EFECE6] dark:bg-[#151310] p-3">
-          <p className="text-[11px] font-medium uppercase tracking-widest text-[#7A736A] dark:text-[#8E867B] px-2 mb-2">
+        <div className="max-h-56 overflow-y-auto border-b border-[#D2E2DD] dark:border-[#1E333B] bg-[#EEF5F2] dark:bg-[#0D171C] p-3">
+          <p className="text-[11px] font-medium uppercase tracking-widest text-[#146356] dark:text-[#44C0A8] px-2 mb-2">
             {copy.chaptersHeading}
           </p>
           <div className="space-y-1">
@@ -257,8 +257,8 @@ export function AudioGuideBar({
                   onClick={() => handleSelectChapter(idx)}
                   className={`w-full text-left px-2.5 py-2 rounded-lg text-xs flex items-center justify-between gap-2 transition-colors cursor-pointer ${
                     active
-                      ? 'bg-[#8C5A2B] dark:bg-[#D4A359] text-white dark:text-[#141210] font-medium'
-                      : 'text-[#181614] dark:text-[#E5DFD5] hover:bg-[#E4DFD4] dark:hover:bg-[#24201B]'
+                      ? 'bg-[#146356] dark:bg-[#44C0A8] text-white dark:text-[#0B1715] font-medium'
+                      : 'text-[#172026] dark:text-[#DCE6EC] hover:bg-[#DFECE8] dark:hover:bg-[#17272E]'
                   }`}
                 >
                   <span className="truncate">
@@ -272,7 +272,7 @@ export function AudioGuideBar({
               );
             })}
           </div>
-          <p className="mt-2 px-2 text-[11px] text-[#7A736A] dark:text-[#8E867B]">
+          <p className="mt-2 px-2 text-[11px] text-[#536872] dark:text-[#8CA4B0]">
             {copy.voiceNote}
           </p>
         </div>
@@ -282,11 +282,11 @@ export function AudioGuideBar({
       <div className="p-3.5 sm:p-4">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-[#8C5A2B] dark:text-[#D4A359]">
+            <div className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-[#146356] dark:text-[#44C0A8]">
               <Headphones className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span className="truncate">{copy.title}</span>
             </div>
-            <p className="mt-0.5 text-sm font-semibold text-[#181614] dark:text-[#F2EFE9] truncate">
+            <p className="mt-0.5 text-sm font-semibold text-[#172026] dark:text-[#F1EFEA] truncate">
               {currentTitle}
             </p>
           </div>
@@ -296,7 +296,7 @@ export function AudioGuideBar({
               onClick={() => setExpandedList((v) => !v)}
               aria-label={copy.chaptersHeading}
               aria-expanded={expandedList}
-              className="p-1.5 rounded-md text-[#57524B] dark:text-[#A8A095] hover:bg-[#EAE5DC] dark:hover:bg-[#26221D] cursor-pointer"
+              className="p-1.5 rounded-md text-[#475963] dark:text-[#9CB0BC] hover:bg-[#E7F0EC] dark:hover:bg-[#192A32] cursor-pointer"
             >
               {expandedList ? <ChevronDown className="w-4 h-4" /> : <ChevronUp className="w-4 h-4" />}
             </button>
@@ -308,7 +308,7 @@ export function AudioGuideBar({
                 onClose();
               }}
               aria-label={copy.close}
-              className="p-1.5 rounded-md text-[#57524B] dark:text-[#A8A095] hover:bg-[#EAE5DC] dark:hover:bg-[#26221D] cursor-pointer"
+              className="p-1.5 rounded-md text-[#475963] dark:text-[#9CB0BC] hover:bg-[#E7F0EC] dark:hover:bg-[#192A32] cursor-pointer"
             >
               <X className="w-4 h-4" />
             </button>
@@ -318,23 +318,23 @@ export function AudioGuideBar({
         {/* Synchronized Live Subtitle Caption */}
         <p
           aria-live="polite"
-          className="mt-2.5 text-xs text-[#3D3934] dark:text-[#CFC8BC] leading-relaxed line-clamp-2 min-h-[2.25rem]"
+          className="mt-2.5 text-xs text-[#394852] dark:text-[#C5D2DA] leading-relaxed line-clamp-2 min-h-[2.25rem]"
         >
           {subtitle}
         </p>
 
         {/* Progress Bar */}
         <div className="mt-2.5 flex items-center gap-2.5">
-          <span className="text-[11px] font-mono tabular-nums text-[#7A736A] dark:text-[#8E867B]">
+          <span className="text-[11px] font-mono tabular-nums text-[#5D6E78] dark:text-[#8FA4B0]">
             {formatTimeMMSS(elapsedSec)}
           </span>
-          <div className="flex-1 h-1.5 rounded-full bg-[#E3DDD2] dark:bg-[#2C2721] overflow-hidden">
+          <div className="flex-1 h-1.5 rounded-full bg-[#DCE6E2] dark:bg-[#1D2D36] overflow-hidden">
             <div
-              className="h-full bg-[#8C5A2B] dark:bg-[#D4A359] transition-all duration-200"
+              className="h-full bg-gradient-to-r from-[#B33224] via-[#D4972A] to-[#146356] dark:from-[#EE6E5E] dark:via-[#E8B857] dark:to-[#44C0A8] transition-all duration-200"
               style={{ width: `${Math.round(progress * 100)}%` }}
             />
           </div>
-          <span className="text-[11px] font-mono tabular-nums text-[#7A736A] dark:text-[#8E867B]">
+          <span className="text-[11px] font-mono tabular-nums text-[#5D6E78] dark:text-[#8FA4B0]">
             {formatTimeMMSS(totalDuration)}
           </span>
         </div>
@@ -346,7 +346,7 @@ export function AudioGuideBar({
               type="button"
               onClick={handlePrev}
               aria-label={copy.prev}
-              className="p-2 rounded-md text-[#57524B] dark:text-[#A8A095] hover:bg-[#EAE5DC] dark:hover:bg-[#26221D] cursor-pointer"
+              className="p-2 rounded-md text-[#475963] dark:text-[#9CB0BC] hover:bg-[#E7F0EC] dark:hover:bg-[#192A32] cursor-pointer"
             >
               <SkipBack className="w-4 h-4" />
             </button>
@@ -354,7 +354,7 @@ export function AudioGuideBar({
               type="button"
               onClick={handleTogglePlay}
               aria-label={isPlaying ? copy.pause : copy.play}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#8C5A2B] dark:bg-[#D4A359] text-white dark:text-[#141210] hover:bg-[#754920] transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg bg-[#B33224] dark:bg-[#E5B454] text-white dark:text-[#11171B] hover:bg-[#95261A] dark:hover:bg-[#F0C46B] transition-colors cursor-pointer"
             >
               {isPlaying ? (
                 <>
@@ -372,7 +372,7 @@ export function AudioGuideBar({
               type="button"
               onClick={handleNext}
               aria-label={copy.next}
-              className="p-2 rounded-md text-[#57524B] dark:text-[#A8A095] hover:bg-[#EAE5DC] dark:hover:bg-[#26221D] cursor-pointer"
+              className="p-2 rounded-md text-[#475963] dark:text-[#9CB0BC] hover:bg-[#E7F0EC] dark:hover:bg-[#192A32] cursor-pointer"
             >
               <SkipForward className="w-4 h-4" />
             </button>
@@ -383,7 +383,7 @@ export function AudioGuideBar({
               type="button"
               onClick={cycleRate}
               aria-label={`${copy.speedLabel}: ${rate}x`}
-              className="px-2 py-1 text-xs font-mono tabular-nums rounded-md border border-[#DDD8CE] dark:border-[#342F28] text-[#181614] dark:text-[#F2EFE9] hover:border-[#8C5A2B] cursor-pointer"
+              className="px-2 py-1 text-xs font-mono tabular-nums rounded-md border border-[#C6D6D1] dark:border-[#263C45] text-[#172026] dark:text-[#F1EFEA] hover:border-[#146356] cursor-pointer"
             >
               {rate}x
             </button>
@@ -395,8 +395,8 @@ export function AudioGuideBar({
               title={copy.chimeToggle}
               className={`p-1.5 rounded-md border transition-colors cursor-pointer ${
                 chimeEnabled
-                  ? 'border-[#8C5A2B] dark:border-[#D4A359] text-[#8C5A2B] dark:text-[#D4A359]'
-                  : 'border-[#DDD8CE] dark:border-[#342F28] text-[#8A8277]'
+                  ? 'border-[#B87D1E] dark:border-[#E5B454] bg-[#B87D1E]/10 text-[#B87D1E] dark:text-[#E5B454]'
+                  : 'border-[#C6D6D1] dark:border-[#263C45] text-[#7A8C96]'
               }`}
             >
               <Bell className="w-3.5 h-3.5" />

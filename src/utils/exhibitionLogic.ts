@@ -36,10 +36,60 @@ export interface ExplodedOffsets {
   standY: number;
 }
 
+export const CROSSBOW_RANGE_CONFIG = {
+  targetZ: 5.4,
+  targetFaceZ: 5.34,
+  targetCenterY: 1.02,
+  targetRadius: 0.74,
+  launchSpeed: 8.6,
+  gravity: 2.8,
+  defaultAimYawDeg: 0,
+  defaultAimPitchDeg: 4.5,
+  minAimYawDeg: -14,
+  maxAimYawDeg: 14,
+  minAimPitchDeg: -4,
+  maxAimPitchDeg: 10,
+} as const;
+
+export interface AimAngles {
+  yawDeg: number;
+  pitchDeg: number;
+}
+
+export interface ArrowLaunchVector {
+  originX: number;
+  originY: number;
+  originZ: number;
+  dirX: number;
+  dirY: number;
+  dirZ: number;
+}
+
+export type ArrowFlightStatus = 'flying' | 'hit-target' | 'hit-ground' | 'missed';
+
+export interface ArrowBallisticState {
+  x: number;
+  y: number;
+  z: number;
+  /** Velocity pitch angle in radians (positive = nose up, negative = nose diving) */
+  pitchRad: number;
+  /** Velocity yaw angle in radians around Y */
+  yawRad: number;
+  status: ArrowFlightStatus;
+  /** 10 = bullseye, 8 = inner ring, 6 = mid ring, 4 = outer ring, 0 = miss */
+  points: number;
+  /** Radial distance from target center when status === 'hit-target' */
+  radialError: number;
+}
+
 export const CAMERA_PRESETS: Record<CrossbowCameraPreset, CameraTarget> = {
   overview: {
     position: [2.85, 1.82, 2.55],
     lookAt: [0.05, 0.72, 0.12],
+  },
+  range: {
+    position: [-1.55, 1.88, -2.25],
+    lookAt: [0.0, 0.98, 2.35],
   },
   trigger: {
     position: [-1.15, 1.5, -1.55],
@@ -169,6 +219,187 @@ export function computeArrowFanAngles(count: number, maxSpreadDeg = 6.5): number
     angles.push(normalized * maxRad);
   }
   return angles;
+}
+
+/**
+ * Clamps user aim angles into safe mechanical elevation/traverse bounds of the wooden trestle cradle.
+ */
+export function clampAimAngles(yawDeg: number, pitchDeg: number): AimAngles {
+  const safeYaw = Number.isFinite(yawDeg) ? yawDeg : 0;
+  const safePitch = Number.isFinite(pitchDeg) ? pitchDeg : CROSSBOW_RANGE_CONFIG.defaultAimPitchDeg;
+  return {
+    yawDeg: Math.max(
+      CROSSBOW_RANGE_CONFIG.minAimYawDeg,
+      Math.min(CROSSBOW_RANGE_CONFIG.maxAimYawDeg, safeYaw),
+    ),
+    pitchDeg: Math.max(
+      CROSSBOW_RANGE_CONFIG.minAimPitchDeg,
+      Math.min(CROSSBOW_RANGE_CONFIG.maxAimPitchDeg, safePitch),
+    ),
+  };
+}
+
+/**
+ * Scores a target impact based on radial distance from the bullseye center.
+ */
+export function scoreTargetImpact(radialError: number, targetRadius: number): number {
+  if (!Number.isFinite(radialError) || radialError > targetRadius) return 0;
+  const ratio = radialError / Math.max(0.001, targetRadius);
+  if (ratio <= 0.22) return 10;
+  if (ratio <= 0.46) return 8;
+  if (ratio <= 0.72) return 6;
+  return 4;
+}
+
+/**
+ * Analytical ballistic projectile solver with exact plane-intersection target collision
+ * so arrows never tunnel past the wooden archery target even at low frame rates.
+ */
+export function computeArrowBallisticState(
+  launch: ArrowLaunchVector,
+  elapsedSec: number,
+  options?: {
+    speed?: number;
+    gravity?: number;
+    targetFaceZ?: number;
+    targetCenterY?: number;
+    targetRadius?: number;
+    tipOffset?: number;
+  },
+): ArrowBallisticState {
+  const speed = options?.speed ?? CROSSBOW_RANGE_CONFIG.launchSpeed;
+  const g = options?.gravity ?? CROSSBOW_RANGE_CONFIG.gravity;
+  const targetFaceZ = options?.targetFaceZ ?? CROSSBOW_RANGE_CONFIG.targetFaceZ;
+  const targetCenterY = options?.targetCenterY ?? CROSSBOW_RANGE_CONFIG.targetCenterY;
+  const targetRadius = options?.targetRadius ?? CROSSBOW_RANGE_CONFIG.targetRadius;
+  const tipOffset = options?.tipOffset ?? 0.78;
+
+  const t = Math.max(0, Number.isFinite(elapsedSec) ? elapsedSec : 0);
+  const mag = Math.hypot(launch.dirX, launch.dirY, launch.dirZ) || 1;
+  const dx = launch.dirX / mag;
+  const dy = launch.dirY / mag;
+  const dz = launch.dirZ / mag;
+
+  const vx = dx * speed;
+  const vy = dy * speed;
+  const vz = dz * speed;
+
+  const evalAt = (time: number) => {
+    const cx = launch.originX + vx * time;
+    const cy = launch.originY + vy * time - 0.5 * g * time * time;
+    const cz = launch.originZ + vz * time;
+    const curVy = vy - g * time;
+    const horiz = Math.hypot(vx, vz) || 0.0001;
+    const pitchRad = Math.atan2(curVy, horiz);
+    const yawRad = Math.atan2(vx, vz);
+    const velMag = Math.hypot(vx, curVy, vz) || 1;
+    const tipX = cx + (vx / velMag) * tipOffset;
+    const tipY = cy + (curVy / velMag) * tipOffset;
+    const tipZ = cz + (vz / velMag) * tipOffset;
+    return { cx, cy, cz, pitchRad, yawRad, tipX, tipY, tipZ };
+  };
+
+  // 1. Check exact time when the arrow tip crosses targetFaceZ
+  let hitTargetTime: number | null = null;
+  let hitRadial = Infinity;
+  if (vz > 0.05) {
+    const tPlane = (targetFaceZ - (launch.originZ + dz * tipOffset)) / vz;
+    if (tPlane >= 0) {
+      const sample = evalAt(tPlane);
+      const radial = Math.hypot(sample.tipX, sample.tipY - targetCenterY);
+      if (radial <= targetRadius && sample.tipY > 0.08) {
+        hitTargetTime = tPlane;
+        hitRadial = radial;
+      }
+    }
+  }
+
+  // 2. Check exact time when the arrow center/tip hits the ground plane (y = 0.08)
+  let hitGroundTime: number | null = null;
+  const groundY = 0.08;
+  if (g > 0.001) {
+    // 0.5*g*t^2 - vy*t + (groundY - originY) = 0
+    const a = 0.5 * g;
+    const b = -vy;
+    const c = groundY - launch.originY;
+    const disc = b * b - 4 * a * c;
+    if (disc >= 0) {
+      const tG = (-b + Math.sqrt(disc)) / (2 * a);
+      if (tG > 0.01) {
+        hitGroundTime = tG;
+      }
+    }
+  }
+
+  // Determine earliest collision
+  if (
+    hitTargetTime !== null &&
+    (hitGroundTime === null || hitTargetTime <= hitGroundTime) &&
+    t >= hitTargetTime
+  ) {
+    // Embed bronze tip ~0.10 units into the straw-wood target face
+    const embedT = hitTargetTime + 0.1 / Math.max(1, vz);
+    const s = evalAt(embedT);
+    return {
+      x: s.cx,
+      y: s.cy,
+      z: s.cz,
+      pitchRad: s.pitchRad,
+      yawRad: s.yawRad,
+      status: 'hit-target',
+      points: scoreTargetImpact(hitRadial, targetRadius),
+      radialError: hitRadial,
+    };
+  }
+
+  if (hitGroundTime !== null && t >= hitGroundTime) {
+    const s = evalAt(hitGroundTime);
+    return {
+      x: s.cx,
+      y: Math.max(groundY, s.cy),
+      z: s.cz,
+      pitchRad: s.pitchRad,
+      yawRad: s.yawRad,
+      status: 'hit-ground',
+      points: 0,
+      radialError: Infinity,
+    };
+  }
+
+  const cur = evalAt(t);
+  if (cur.cz > targetFaceZ + 3.4) {
+    return {
+      x: cur.cx,
+      y: cur.cy,
+      z: cur.cz,
+      pitchRad: cur.pitchRad,
+      yawRad: cur.yawRad,
+      status: 'missed',
+      points: 0,
+      radialError: Infinity,
+    };
+  }
+
+  return {
+    x: cur.cx,
+    y: cur.cy,
+    z: cur.cz,
+    pitchRad: cur.pitchRad,
+    yawRad: cur.yawRad,
+    status: 'flying',
+    points: 0,
+    radialError: Infinity,
+  };
+}
+
+/**
+ * Damped recoil kick along -Z (in scene units) after trigger release.
+ */
+export function computeCrossbowRecoil(timeSinceFireSec: number): number {
+  if (timeSinceFireSec <= 0 || timeSinceFireSec > 0.55) return 0;
+  const kick = Math.sin(Math.min(1, timeSinceFireSec / 0.065) * Math.PI * 0.5);
+  const decay = Math.exp(-timeSinceFireSec * 11);
+  return -0.055 * kick * decay;
 }
 
 /**
